@@ -9,6 +9,8 @@
   <script src="js/config.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Top Navbar -->
   <nav class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center shadow">
     <div class="flex items-center gap-3">
       <span class="text-2xl font-bold text-teal-400">MediCare+</span>
@@ -16,10 +18,225 @@
     </div>
     <div class="flex items-center gap-4">
       <span id="docName" class="text-sm text-slate-300">Doctor</span>
-      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-semibold">Logout</button>
+      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-semibold transition">Logout</button>
     </div>
   </nav>
 
   <div class="flex min-h-[calc(100vh-68px)]">
+    <!-- 5 Separate Pages Sidebar -->
     <aside class="w-64 bg-white border-r p-4 flex flex-col gap-2">
-      <p class
+      <p class="text-xs font-bold text-slate-400 uppercase px-3 mb-1">Doctor Pages</p>
+      <button onclick="openPage('dHome', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-indigo-600 text-white">1. Home & Today Stats</button>
+      <button onclick="openPage('dSchedule', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">2. Day Schedule & Queue</button>
+      <button onclick="openPage('dPrescribe', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">3. Issue E-Prescription</button>
+      <button onclick="openPage('dPharmacy', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">4. Pharmacy Medicine Stock</button>
+      <button onclick="openPage('dVideo', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">5. Video Consultation</button>
+    </aside>
+
+    <main class="flex-1 p-6 max-w-6xl mx-auto">
+      <!-- PAGE 1: HOME OVERVIEW -->
+      <div id="dHome" class="page-view">
+        <h2 class="text-2xl font-bold mb-4">Doctor Overview</h2>
+        <div class="grid md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Patients Today</p>
+            <h3 id="statTodayPts" class="text-3xl font-extrabold text-indigo-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Issued Prescriptions</p>
+            <h3 id="statRxCount" class="text-3xl font-extrabold text-teal-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Available Medicines</p>
+            <h3 id="statAvailMeds" class="text-3xl font-extrabold text-emerald-600 mt-1">0</h3>
+          </div>
+        </div>
+        <div class="bg-slate-900 text-white p-6 rounded-2xl flex justify-between items-center">
+          <div>
+            <p class="text-xs text-indigo-400 font-bold uppercase">Quick Action</p>
+            <h3 class="text-xl font-bold mt-1">Check Today's Patient Queue & Arrival Times</h3>
+          </div>
+          <button onclick="openPage('dSchedule', document.querySelectorAll('.tab-btn')[1])" class="bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-5 py-2.5 rounded-xl">View Schedule</button>
+        </div>
+      </div>
+
+      <!-- PAGE 2: DAY SCHEDULE & PATIENT QUEUE -->
+      <div id="dSchedule" class="page-view hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-2xl font-bold">Today's Patient Schedule & Arrival Times</h2>
+          <span id="queueBadge" class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full">0 Scheduled</span>
+        </div>
+        <div id="docQueueList" class="space-y-3"></div>
+      </div>
+
+      <!-- PAGE 3: ISSUE E-PRESCRIPTION -->
+      <div id="dPrescribe" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Write Digital E-Prescription</h2>
+        <div class="bg-white p-6 rounded-2xl border shadow-sm max-w-xl space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Patient Full Name</label>
+            <input id="rxPtName" type="text" placeholder="Enter patient name" class="w-full border p-3 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Diagnosis / Condition</label>
+            <input id="rxDiag" type="text" placeholder="e.g. Viral Fever / Gastritis" class="w-full border p-3 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Select Available Medicine from Pharmacy</label>
+            <select id="rxMedDrop" class="w-full border p-3 rounded-xl bg-white"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Dosage</label>
+              <input id="rxDose" type="text" placeholder="e.g. 1 tab 2x daily" class="w-full border p-3 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity</label>
+              <input id="rxCount" type="number" value="10" min="1" class="w-full border p-3 rounded-xl" />
+            </div>
+          </div>
+          <button onclick="sendPrescription()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition">Send Prescription</button>
+        </div>
+      </div>
+
+      <!-- PAGE 4: PHARMACY MEDICINE STOCK -->
+      <div id="dPharmacy" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Live Pharmacy Stock Updates</h2>
+        <div id="docStockTable" class="bg-white rounded-2xl border overflow-hidden shadow-sm"></div>
+      </div>
+
+      <!-- PAGE 5: VIDEO CONSULTATION -->
+      <div id="dVideo" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-3">Telemedicine Video Room</h2>
+        <iframe src="https://meet.jit.si/MediCareClinicRoom2026" allow="camera; microphone; fullscreen; display-capture" class="w-full h-[520px] rounded-2xl border"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let docProfile = null;
+
+    function openPage(id, btn) {
+      document.querySelectorAll('.page-view').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100';
+      });
+      if (btn) {
+        btn.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-indigo-600 text-white';
+      }
+    }
+
+    async function init() {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const { data: prof } = await sb.from('profiles').select('*').eq('id', user.id).single();
+      docProfile = prof || { full_name: user.email };
+      document.getElementById('docName').textContent = docProfile.full_name;
+
+      const { data: appts } = await sb.from('appointments').select('*').order('token_number', { ascending: true });
+      const { data: rxs } = await sb.from('prescriptions').select('*');
+      const { data: meds } = await sb.from('pharmacy_stock').select('*').order('medicine_name');
+
+      const apptList = appts || [];
+      const rxList = rxs || [];
+      const medList = meds || [];
+
+      document.getElementById('statTodayPts').textContent = apptList.length;
+      document.getElementById('statRxCount').textContent = rxList.length;
+      document.getElementById('statAvailMeds').textContent = medList.length;
+      document.getElementById('queueBadge').textContent = `${apptList.length} Scheduled`;
+
+      // Render Schedule & Queue
+      document.getElementById('docQueueList').innerHTML = apptList.length
+        ? apptList.map(a => `
+            <div class="bg-white p-4 rounded-2xl border flex justify-between items-center shadow-sm">
+              <div>
+                <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Token #${a.token_number}</span>
+                <h4 class="font-bold text-lg mt-1">${a.patient_name}</h4>
+                <p class="text-xs text-slate-500">Scheduled Time: <b>${a.time_slot}</b> • Status: ${a.status}</p>
+              </div>
+              <button onclick="prefillAndPrescribe('${a.patient_name}')" class="bg-slate-900 hover:bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold transition">
+                Prescribe Medicine
+              </button>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">No patients scheduled yet.</p>';
+
+      // Populate Medicine Dropdown
+      document.getElementById('rxMedDrop').innerHTML = medList.map(m =>
+        `<option value="${m.medicine_name}">${m.medicine_name} (Available: ${m.stock_qty})</option>`
+      ).join('');
+
+      // Render Live Pharmacy Stock Table
+      document.getElementById('docStockTable').innerHTML = `
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="p-3">Medicine</th>
+              <th class="p-3">Category</th>
+              <th class="p-3">In Stock</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            ${medList.map(m => `
+              <tr>
+                <td class="p-3 font-bold">${m.medicine_name}</td>
+                <td class="p-3">${m.category || '-'}</td>
+                <td class="p-3 font-bold ${m.stock_qty <= m.reorder_level ? 'text-rose-600' : 'text-emerald-600'}">${m.stock_qty}</td>
+                <td class="p-3">${m.stock_qty <= m.reorder_level
+                  ? '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Low Stock</span>'
+                  : '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Available</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function prefillAndPrescribe(patientName) {
+      document.getElementById('rxPtName').value = patientName;
+      openPage('dPrescribe', document.querySelectorAll('.tab-btn')[2]);
+    }
+
+    async function sendPrescription() {
+      const pt = document.getElementById('rxPtName').value.trim();
+      const diag = document.getElementById('rxDiag').value.trim();
+      const med = document.getElementById('rxMedDrop').value;
+      const dose = document.getElementById('rxDose').value.trim();
+      const qty = parseInt(document.getElementById('rxCount').value || '1', 10);
+
+      if (!pt || !med) return alert('Please enter patient name and select a medicine.');
+
+      await sb.from('prescriptions').insert([{
+        patient_name: pt,
+        doctor_name: docProfile.full_name,
+        diagnosis: diag,
+        medicine_name: med,
+        dosage: dose,
+        quantity: qty,
+        dispensed: false
+      }]);
+
+      alert('Prescription sent to Patient History & Pharmacy!');
+      document.getElementById('rxPtName').value = '';
+      document.getElementById('rxDiag').value = '';
+      document.getElementById('rxDose').value = '';
+      init();
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      window.location.href = 'login.html';
+    }
+
+    init();
+  </script>
+</body>
+</html>
