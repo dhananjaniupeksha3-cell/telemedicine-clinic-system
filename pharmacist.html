@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare+ | Pharmacist Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Top Navbar -->
+  <nav class="bg-emerald-950 text-white px-6 py-4 flex justify-between items-center shadow">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl font-bold text-emerald-400">MediCare+</span>
+      <span class="bg-emerald-700 text-xs px-3 py-1 rounded-full font-bold uppercase">Pharmacist Portal</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="pharmaName" class="text-sm text-emerald-100">Pharmacist</span>
+      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-semibold transition">Logout</button>
+    </div>
+  </nav>
+
+  <div class="flex min-h-[calc(100vh-68px)]">
+    <!-- 4 Separate Pages Sidebar -->
+    <aside class="w-64 bg-white border-r p-4 flex flex-col gap-2">
+      <p class="text-xs font-bold text-slate-400 uppercase px-3 mb-1">Pharmacy Pages</p>
+      <button onclick="openPage('phStore', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-emerald-600 text-white">1. Full Store Inventory</button>
+      <button onclick="openPage('phLow', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">2. Low Stock Alerts</button>
+      <button onclick="openPage('phRestock', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">3. Add / Restock Items</button>
+      <button onclick="openPage('phDispense', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">4. Dispense & Balance</button>
+    </aside>
+
+    <main class="flex-1 p-6 max-w-6xl mx-auto">
+      <!-- PAGE 1: FULL BALANCED STORE INVENTORY -->
+      <div id="phStore" class="page-view">
+        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+          <h2 class="text-2xl font-bold">Balanced Medicine Store Inventory</h2>
+          <span id="storeValBadge" class="bg-emerald-100 text-emerald-800 font-bold px-4 py-1.5 rounded-full text-sm">Total Store Value: Rs. 0.00</span>
+        </div>
+        <div class="grid md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Total Medicine Types</p>
+            <h3 id="statMedTypes" class="text-3xl font-extrabold text-emerald-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Low Stock Warnings</p>
+            <h3 id="statLowCount" class="text-3xl font-extrabold text-rose-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Pending Prescriptions</p>
+            <h3 id="statPendingRx" class="text-3xl font-extrabold text-amber-600 mt-1">0</h3>
+          </div>
+        </div>
+        <div id="fullStockTable" class="bg-white rounded-2xl border overflow-hidden shadow-sm"></div>
+      </div>
+
+      <!-- PAGE 2: LOW STOCK ALERTS -->
+      <div id="phLow" class="page-view hidden">
+        <h2 class="text-2xl font-bold text-rose-600 mb-4">Low Stock Medicines (Reorder Needed)</h2>
+        <div id="lowCards" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- PAGE 3: ADD / RESTOCK MEDICINES -->
+      <div id="phRestock" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Add New Medicine or Restock Existing</h2>
+        <div class="bg-white p-6 rounded-2xl border shadow-sm max-w-lg space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Medicine Name</label>
+            <input id="mName" type="text" placeholder="e.g. Paracetamol 500mg" class="w-full border p-3 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category</label>
+            <input id="mCat" type="text" placeholder="e.g. Pain Relief / Antibiotic" class="w-full border p-3 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity to Add</label>
+              <input id="mQty" type="number" min="1" placeholder="50" class="w-full border p-3 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Unit Price (Rs.)</label>
+              <input id="mPrice" type="number" step="0.01" placeholder="25.00" class="w-full border p-3 rounded-xl" />
+            </div>
+          </div>
+          <button onclick="updateStore()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition">Save & Balance Store</button>
+        </div>
+      </div>
+
+      <!-- PAGE 4: DISPENSE PRESCRIPTIONS -->
+      <div id="phDispense" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Dispense Prescriptions (Auto-Deducts Store Stock)</h2>
+        <div id="rxQueue" class="space-y-3"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function openPage(id, btn) {
+      document.querySelectorAll('.page-view').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100';
+      });
+      if (btn) {
+        btn.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-emerald-600 text-white';
+      }
+    }
+
+    async function loadStore() {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const { data: prof } = await sb.from('profiles').select('full_name').eq('id', user.id).single();
+      document.getElementById('pharmaName').textContent = (prof && prof.full_name) || user.email;
+
+      const { data: meds } = await sb.from('pharmacy_stock').select('*').order('medicine_name');
+      const { data: rxs } = await sb.from('prescriptions').select('*').eq('dispensed', false);
+
+      const list = meds || [];
+      const pendingRxs = rxs || [];
+
+      let total = 0;
+      list.forEach(m => total += (Number(m.stock_qty) * Number(m.unit_price)));
+      const lows = list.filter(m => Number(m.stock_qty) <= Number(m.reorder_level));
+
+      document.getElementById('storeValBadge').textContent = `Total Store Value: Rs. ${total.toFixed(2)}`;
+      document.getElementById('statMedTypes').textContent = list.length;
+      document.getElementById('statLowCount').textContent = lows.length;
+      document.getElementById('statPendingRx').textContent = pendingRxs.length;
+
+      document.getElementById('fullStockTable').innerHTML = `
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="p-3">Medicine</th>
+              <th class="p-3">Category</th>
+              <th class="p-3">Stock Qty</th>
+              <th class="p-3">Unit Price</th>
+              <th class="p-3">Total Value</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            ${list.map(m => `
+              <tr>
+                <td class="p-3 font-bold">${m.medicine_name}</td>
+                <td class="p-3">${m.category || '-'}</td>
+                <td class="p-3 font-bold">${m.stock_qty}</td>
+                <td class="p-3">Rs. ${Number(m.unit_price).toFixed(2)}</td>
+                <td class="p-3">Rs. ${(Number(m.stock_qty) * Number(m.unit_price)).toFixed(2)}</td>
+                <td class="p-3">${Number(m.stock_qty) <= Number(m.reorder_level)
+                  ? '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Low Stock</span>'
+                  : '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Balanced</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById('lowCards').innerHTML = lows.length
+        ? lows.map(m => `
+            <div class="bg-rose-50 border border-rose-200 p-5 rounded-2xl">
+              <span class="text-xs bg-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full">Reorder Alert</span>
+              <h4 class="font-bold text-lg text-rose-900 mt-2">${m.medicine_name}</h4>
+              <p class="text-sm text-rose-700 mt-1">Remaining: <b>${m.stock_qty}</b> units (Min level: ${m.reorder_level})</p>
+            </div>
+          `).join('')
+        : '<p class="text-emerald-700 font-semibold">All store items are well balanced!</p>';
+
+      document.getElementById('rxQueue').innerHTML = pendingRxs.length
+        ? pendingRxs.map(r => `
+            <div class="bg-white p-4 rounded-2xl border flex justify-between items-center shadow-sm">
+              <div>
+                <h4 class="font-bold text-lg">${r.patient_name} — ${r.medicine_name} (Qty: ${r.quantity})</h4>
+                <p class="text-xs text-slate-500">Doctor: ${r.doctor_name} • Dosage: ${r.dosage || 'As directed'}</p>
+              </div>
+              <button onclick="dispense('${r.id}', '${r.medicine_name}', ${r.quantity})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition">
+                Dispense & Balance Stock
+              </button>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">No pending prescriptions to dispense.</p>';
+    }
+
+    async function updateStore() {
+      const name = document.getElementById('mName').value.trim();
+      const cat = document.getElementById('mCat').value.trim();
+      const qty = parseInt(document.getElementById('mQty').value || '0', 10);
+      const price = parseFloat(document.getElementById('mPrice').value || '0');
+
+      if (!name || qty <= 0) return alert('Please enter a valid medicine name and quantity.');
+
+      const { data: existing } = await sb.from('pharmacy_stock').select('*').ilike('medicine_name', name).single();
+      if (existing) {
+        await sb.from('pharmacy_stock').update({
+          stock_qty: Number(existing.stock_qty) + qty,
+          unit_price: price > 0 ? price : existing.unit_price
+        }).eq('id', existing.id);
+      } else {
+        await sb.from('pharmacy_stock').insert([{
+          medicine_name: name,
+          category: cat || 'General',
+          stock_qty: qty,
+          reorder_level: 15,
+          unit_price: price
+        }]);
+      }
+
+      alert('Pharmacy store updated and balanced!');
+      document.getElementById('mName').value = '';
+      document.getElementById('mCat').value = '';
+      document.getElementById('mQty').value = '';
+      document.getElementById('mPrice').value = '';
+      loadStore();
+    }
+
+    async function dispense(id, medName, qty) {
+      const { data: med } = await sb.from('pharmacy_stock').select('*').ilike('medicine_name', medName).single();
+      if (med) {
+        const updatedQty = Math.max(0, Number(med.stock_qty) - Number(qty));
+        await sb.from('pharmacy_stock').update({ stock_qty: updatedQty }).eq('id', med.id);
+      }
+      await sb.from('prescriptions').update({ dispensed: true }).eq('id', id);
+      alert('Prescription dispensed and store stock automatically deducted!');
+      loadStore();
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      window.location.href = 'login.html';
+    }
+
+    loadStore();
+  </script>
+</body>
+</html>
