@@ -3,318 +3,545 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard | MediCare+</title>
+  <title>MediCare+ | Smart Healthcare Portal</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="js/config.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800">
+<body class="bg-slate-50 text-slate-800 font-sans">
 
-  <!-- Top Bar -->
-  <nav class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
-    <div>
-      <span class="text-xl font-bold text-teal-600">MediCare+</span>
-      <span id="userBadge" class="ml-3 text-xs uppercase bg-slate-200 px-2.5 py-1 rounded-full font-semibold">Loading...</span>
+  <!-- Top Navbar -->
+  <nav class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center shadow-md">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl font-bold text-teal-400">MediCare+</span>
+      <span id="roleBadge" class="bg-teal-600/30 border border-teal-400 text-teal-200 text-xs px-3 py-1 rounded-full uppercase font-semibold">Loading...</span>
     </div>
-    <button onclick="logout()" class="text-sm text-red-600 font-semibold hover:underline">Logout</button>
+    <div class="flex items-center gap-4">
+      <span id="userGreeting" class="text-sm text-slate-300"></span>
+      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-medium transition">Logout</button>
+    </div>
   </nav>
 
-  <main class="max-w-6xl mx-auto p-6 space-y-8">
+  <div class="flex min-h-[calc(100vh-68px)]">
+    <!-- Role-Based Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-slate-200 p-4 flex flex-col gap-2">
+      <p class="text-xs font-bold text-slate-400 uppercase px-3 mb-1">Menu</p>
+      <div id="sidebarMenu" class="flex flex-col gap-1.5"></div>
+    </aside>
 
-    <!-- LIVE QUEUE BANNER (Visible to All) -->
-    <section class="bg-slate-900 text-white p-6 rounded-2xl flex flex-wrap justify-between items-center shadow-md">
-      <div>
-        <p class="text-xs uppercase tracking-wider text-teal-400 font-semibold">Live Clinic Queue Status</p>
-        <h2 class="text-2xl font-bold mt-1">Now Serving Token: <span id="liveToken" class="text-teal-400">#1</span></h2>
+    <!-- Main Dynamic Workspace -->
+    <main class="flex-1 p-6 max-w-6xl mx-auto">
+      
+      <!-- Live Queue Status Bar (Visible to All) -->
+      <div class="bg-slate-900 text-white rounded-2xl p-5 mb-6 flex flex-wrap justify-between items-center gap-4 shadow">
+        <div>
+          <p class="text-xs text-teal-400 font-bold uppercase tracking-wider">Live Clinic Queue Status</p>
+          <h2 class="text-2xl font-bold mt-1">Now Serving Token: <span id="currentToken" class="text-teal-400">#1</span></h2>
+        </div>
+        <button onclick="showSection('videoSection')" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl transition">
+          Join Telemedicine Video Room
+        </button>
       </div>
-      <button onclick="startVideoCall()" class="bg-teal-500 hover:bg-teal-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl mt-3 sm:mt-0">
-        Join Telemedicine Video Room
-      </button>
-    </section>
 
-    <!-- Built-in Jitsi Video Consultation Container -->
-    <section id="videoContainer" class="hidden bg-white p-4 rounded-2xl shadow-md">
-      <div class="flex justify-between items-center mb-2">
-        <h3 class="font-bold text-slate-700">Live Encrypted Video Consultation</h3>
-        <button onclick="document.getElementById('videoContainer').classList.add('hidden')" class="text-xs bg-red-100 text-red-700 px-3 py-1 rounded-lg">Close Room</button>
-      </div>
-      <iframe id="jitsiFrame" class="w-full h-96 rounded-xl border" allow="camera; microphone; fullscreen; display-capture"></iframe>
-    </section>
-
-    <!-- ================= PATIENT SECTION ================= -->
-    <div id="patientSection" class="hidden space-y-8">
-      <div class="grid md:grid-cols-2 gap-6">
-        <!-- Time-Slot Conflict-Free Booking -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm">
-          <h3 class="text-lg font-bold mb-4">Book Doctor Appointment</h3>
-          <input id="docName" type="text" value="Dr. Kasun Perera (Cardiologist)" class="w-full border p-2.5 rounded-xl mb-3" />
-          <input id="appDate" type="date" onchange="checkAvailableSlots()" class="w-full border p-2.5 rounded-xl mb-3" />
-          <select id="timeSlot" class="w-full border p-2.5 rounded-xl mb-4">
-            <option value="09:00 AM">09:00 AM</option>
-            <option value="09:30 AM">09:30 AM</option>
-            <option value="10:00 AM">10:00 AM</option>
-            <option value="10:30 AM">10:30 AM</option>
+      <!-- ==================== PATIENT SECTIONS ==================== -->
+      <!-- 1. Find Doctors by Category -->
+      <section id="patientDoctors" class="role-section hidden">
+        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+          <h3 class="text-xl font-bold">Find Doctors by Category & Book</h3>
+          <select id="specialtyFilter" onchange="loadDoctors()" class="border border-slate-300 rounded-xl px-4 py-2 bg-white">
+            <option value="ALL">All Categories / Specialties</option>
+            <option value="General Physician">General Physician</option>
+            <option value="Cardiologist">Cardiologist</option>
+            <option value="Dermatologist">Dermatologist</option>
+            <option value="Pediatrician">Pediatrician</option>
+            <option value="Neurologist">Neurologist</option>
           </select>
-          <button onclick="bookAppointment()" class="w-full bg-teal-600 text-white py-2.5 rounded-xl font-semibold">Confirm & Pay ($15 Sandbox)</button>
         </div>
+        <div id="doctorsGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </section>
 
-        <!-- AI Lab Report Summarizer -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm">
-          <h3 class="text-lg font-bold mb-2">AI Lab Report Explainer</h3>
-          <p class="text-xs text-slate-500 mb-3">Paste values from your blood/lab report to get a simple explanation.</p>
-          <textarea id="labText" rows="3" class="w-full border p-2.5 rounded-xl mb-3 text-sm" placeholder="e.g., Hemoglobin: 10.2 g/dL, Fasting Blood Sugar: 148 mg/dL, LDL: 160 mg/dL"></textarea>
-          <button onclick="summarizeLabReport()" class="bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-medium">Explain Report with AI</button>
-          <div id="labSummary" class="mt-3 text-xs bg-teal-50 p-3 rounded-xl hidden whitespace-pre-line"></div>
+      <!-- 2. Patient Health History & Prescribed Medicines -->
+      <section id="patientHistory" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">My Health History & Prescribed Medicines</h3>
+        <div class="bg-white rounded-2xl border p-5 shadow-sm mb-6">
+          <h4 class="font-bold text-teal-700 mb-3">My Appointments</h4>
+          <div id="patientAppointmentsList" class="space-y-2 text-sm"></div>
         </div>
-      </div>
-
-      <!-- Health Vitals Tracker & Chart -->
-      <div class="bg-white p-6 rounded-2xl shadow-sm">
-        <h3 class="text-lg font-bold mb-4">Health Vitals History (BP & Sugar Chart)</h3>
-        <div class="grid grid-cols-4 gap-3 mb-4">
-          <input id="bpInput" type="number" placeholder="Systolic BP (e.g. 120)" class="border p-2 rounded-xl text-sm" />
-          <input id="sugarInput" type="number" placeholder="Sugar (mg/dL)" class="border p-2 rounded-xl text-sm" />
-          <input id="weightInput" type="number" placeholder="Weight (kg)" class="border p-2 rounded-xl text-sm" />
-          <button onclick="addVitals()" class="bg-teal-600 text-white rounded-xl text-sm font-semibold">Add Record</button>
+        <div class="bg-white rounded-2xl border p-5 shadow-sm">
+          <h4 class="font-bold text-teal-700 mb-3">Received Medicines & Diagnosis History</h4>
+          <div id="patientPrescriptionsList" class="space-y-3"></div>
         </div>
-        <canvas id="vitalsChart" height="90"></canvas>
-      </div>
+      </section>
 
-      <!-- My E-Prescriptions & QR Codes -->
-      <div class="bg-white p-6 rounded-2xl shadow-sm">
-        <h3 class="text-lg font-bold mb-4">My E-Prescriptions & Verification QR</h3>
-        <div id="patientPrescriptions" class="grid md:grid-cols-2 gap-4"></div>
-      </div>
-    </div>
+      <!-- 3. Patient Medical Reports Upload -->
+      <section id="patientReports" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">Upload & View Medical Reports</h3>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm mb-6 grid md:grid-cols-4 gap-3">
+          <input id="repTitle" type="text" placeholder="Report Title (e.g. Full Blood Count)" class="border p-2.5 rounded-xl" />
+          <select id="repType" class="border p-2.5 rounded-xl">
+            <option value="Lab Report">Lab Report</option>
+            <option value="X-Ray / Scan">X-Ray / Scan</option>
+            <option value="ECG / Cardiology">ECG / Cardiology</option>
+            <option value="Other">Other</option>
+          </select>
+          <input id="repNotes" type="text" placeholder="Notes or Google Drive Report Link" class="border p-2.5 rounded-xl" />
+          <button onclick="uploadReport()" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl px-4 py-2.5">Save Report</button>
+        </div>
+        <div id="reportsList" class="grid md:grid-cols-2 gap-4"></div>
+      </section>
 
-    <!-- ================= DOCTOR SECTION ================= -->
-    <div id="doctorSection" class="hidden space-y-6">
-      <div class="bg-white p-6 rounded-2xl shadow-sm">
+      <!-- ==================== DOCTOR SECTIONS ==================== -->
+      <!-- 1. Doctor Daily Schedule & Patient Queue -->
+      <section id="doctorSchedule" class="role-section hidden">
         <div class="flex justify-between items-center mb-4">
-          <h3 class="text-lg font-bold">Doctor Consultation & E-Prescription Pad</h3>
-          <button onclick="advanceQueue()" class="bg-amber-500 text-slate-950 px-4 py-2 rounded-xl text-sm font-bold">Call Next Patient Token</button>
+          <h3 class="text-xl font-bold">My Daily Patient Schedule & Queue</h3>
+          <span id="doctorPatientCount" class="bg-teal-100 text-teal-800 font-bold px-3 py-1 rounded-full text-sm">0 Patients Today</span>
         </div>
-        <input id="rxPatientName" type="text" placeholder="Patient Full Name" class="w-full border p-2.5 rounded-xl mb-3" />
-        <input id="rxMedicines" oninput="checkDrugInteractions()" type="text" placeholder="Medicines (comma separated, e.g., Aspirin, Warfarin)" class="w-full border p-2.5 rounded-xl mb-2" />
-        
-        <!-- Real-Time Drug Interaction Alert -->
-        <div id="drugWarning" class="hidden bg-red-100 border border-red-400 text-red-800 px-4 py-2.5 rounded-xl text-sm font-semibold mb-3"></div>
-        
-        <textarea id="rxNotes" rows="2" placeholder="Dosage instructions..." class="w-full border p-2.5 rounded-xl mb-3"></textarea>
-        <button onclick="issuePrescription()" class="bg-teal-600 text-white px-6 py-2.5 rounded-xl font-semibold">Generate E-Prescription & Send to Pharmacy</button>
-      </div>
-    </div>
+        <div id="doctorAppointmentsList" class="space-y-3"></div>
+      </section>
 
-    <!-- ================= PHARMACIST SECTION ================= -->
-    <div id="pharmacistSection" class="hidden bg-white p-6 rounded-2xl shadow-sm">
-      <h3 class="text-lg font-bold mb-4">Incoming E-Prescriptions (Pharmacy Queue)</h3>
-      <div id="pharmacyList" class="space-y-3"></div>
-    </div>
+      <!-- 2. Doctor Issue E-Prescription -->
+      <section id="doctorPrescribe" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">Issue Digital E-Prescription</h3>
+        <div class="bg-white p-6 rounded-2xl border shadow-sm max-w-xl space-y-4">
+          <input id="rxPatientName" type="text" placeholder="Patient Full Name" class="w-full border p-3 rounded-xl" />
+          <input id="rxDiagnosis" type="text" placeholder="Diagnosis / Condition" class="w-full border p-3 rounded-xl" />
+          <div>
+            <label class="text-xs font-bold text-slate-500">Select Available Medicine from Pharmacy</label>
+            <select id="rxMedicineSelect" class="w-full border p-3 rounded-xl mt-1"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="rxDosage" type="text" placeholder="Dosage (e.g. 1 tab 3x daily)" class="border p-3 rounded-xl" />
+            <input id="rxQty" type="number" value="10" min="1" placeholder="Quantity" class="border p-3 rounded-xl" />
+          </div>
+          <button onclick="issuePrescription()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl">Issue Prescription</button>
+        </div>
+      </section>
 
-    <!-- ================= ADMIN SECTION ================= -->
-    <div id="adminSection" class="hidden bg-white p-6 rounded-2xl shadow-sm">
-      <h3 class="text-lg font-bold mb-4">System Security Audit Logs</h3>
-      <div id="auditList" class="text-xs space-y-2 max-h-64 overflow-y-auto"></div>
-    </div>
+      <!-- 3. Doctor View Pharmacy Availability -->
+      <section id="doctorPharmacyCheck" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">Live Pharmacy Stock Availability</h3>
+        <div id="doctorStockTable" class="bg-white rounded-2xl border overflow-hidden"></div>
+      </section>
 
-  </main>
+      <!-- ==================== PHARMACIST SECTIONS ==================== -->
+      <!-- 1. Full Store Inventory & Auto-Balance -->
+      <section id="pharmaInventory" class="role-section hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-xl font-bold">Pharmacy Store Inventory (Balanced)</h3>
+          <span id="totalStoreValue" class="bg-emerald-100 text-emerald-800 font-bold px-4 py-1.5 rounded-full text-sm">Store Value: Rs. 0</span>
+        </div>
+        <!-- Add / Restock Form -->
+        <div class="bg-white p-4 rounded-2xl border mb-6 grid md:grid-cols-5 gap-3">
+          <input id="medName" type="text" placeholder="Medicine Name" class="border p-2.5 rounded-xl" />
+          <input id="medCat" type="text" placeholder="Category" class="border p-2.5 rounded-xl" />
+          <input id="medQty" type="number" placeholder="Add Qty" class="border p-2.5 rounded-xl" />
+          <input id="medPrice" type="number" placeholder="Unit Price (Rs)" class="border p-2.5 rounded-xl" />
+          <button onclick="addOrRestockMedicine()" class="bg-slate-900 text-white font-semibold rounded-xl px-4 py-2.5">+ Update Store</button>
+        </div>
+        <div id="pharmaStockTable" class="bg-white rounded-2xl border overflow-hidden"></div>
+      </section>
 
-  <script src="js/config.js"></script>
+      <!-- 2. Low Stock Alerts ("Adu Monawada") -->
+      <section id="pharmaLowStock" class="role-section hidden">
+        <h3 class="text-xl font-bold text-rose-600 mb-4">Low Stock & Reorder Alerts</h3>
+        <div id="lowStockGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- 3. Dispense Prescriptions (Auto-deducts from store) -->
+      <section id="pharmaDispense" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">Pending Prescriptions to Dispense</h3>
+        <div id="pharmaRxList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== ADMIN SECTIONS ==================== -->
+      <!-- 1. Admin Pharmacy & Store Full Overview -->
+      <section id="adminPharmacy" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-4">Admin: Complete Pharmacy & Store Overview</h3>
+        <div id="adminPharmaStats" class="grid md:grid-cols-3 gap-4 mb-6"></div>
+        <div id="adminStockSnapshot" class="bg-white rounded-2xl border overflow-hidden"></div>
+      </section>
+
+      <!-- 2. Admin Doctors & Patients Live Updates -->
+      <section id="adminUsers" class="role-section hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-xl font-bold">Admin: Doctors & Patients Live Directory</h3>
+          <button onclick="advanceQueue()" class="bg-teal-600 text-white px-4 py-2 rounded-xl text-sm font-semibold">Next Queue Token (+1)</button>
+        </div>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border">
+            <h4 class="font-bold text-teal-700 mb-3">Registered Doctors</h4>
+            <div id="adminDoctorsList" class="space-y-2 text-sm"></div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border">
+            <h4 class="font-bold text-indigo-700 mb-3">Registered Patients</h4>
+            <div id="adminPatientsList" class="space-y-2 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SHARED VIDEO ROOM ==================== -->
+      <section id="videoSection" class="role-section hidden">
+        <h3 class="text-xl font-bold mb-3">Live Encrypted Video Consultation</h3>
+        <div class="bg-white rounded-2xl border overflow-hidden shadow-sm">
+          <iframe src="https://meet.jit.si/MediCareClinicRoom2026" allow="camera; microphone; fullscreen; display-capture" class="w-full h-[520px] border-0"></iframe>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
   <script>
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let currentUser = null;
     let userProfile = null;
-    let drugRules = [];
+    let tokenCount = 1;
+
+    // Role-based Menu Configuration
+    const ROLE_MENUS = {
+      patient: [
+        { id: 'patientDoctors', label: 'Find Doctors & Book' },
+        { id: 'patientHistory', label: 'Health & Medicine History' },
+        { id: 'patientReports', label: 'My Medical Reports' },
+        { id: 'videoSection', label: 'Video Consultation' }
+      ],
+      doctor: [
+        { id: 'doctorSchedule', label: 'My Daily Schedule' },
+        { id: 'doctorPrescribe', label: 'Issue E-Prescription' },
+        { id: 'doctorPharmacyCheck', label: 'Pharmacy Medicine Stock' },
+        { id: 'videoSection', label: 'Video Consultation' }
+      ],
+      pharmacist: [
+        { id: 'pharmaInventory', label: 'Full Medicine Store' },
+        { id: 'pharmaLowStock', label: 'Low Stock Alerts' },
+        { id: 'pharmaDispense', label: 'Dispense Prescriptions' }
+      ],
+      admin: [
+        { id: 'adminPharmacy', label: 'Pharmacy Store Report' },
+        { id: 'adminUsers', label: 'Doctors & Patients' },
+        { id: 'videoSection', label: 'Clinic Video Monitor' }
+      ]
+    };
 
     async function initDashboard() {
       const { data: { user } } = await supabaseClient.auth.getUser();
-      if (!user) return window.location.href = "login.html";
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
       currentUser = user;
 
-      const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', user.id).single();
-      userProfile = profile;
-      document.getElementById('userBadge').innerText = `${profile.full_name} (${profile.role})`;
+      const { data: profile } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
 
-      // Show role-specific UI
-      if (profile.role === 'patient') {
-        document.getElementById('patientSection').classList.remove('hidden');
-        loadVitalsChart();
-        loadPatientPrescriptions();
-      } else if (profile.role === 'doctor') {
-        document.getElementById('doctorSection').classList.remove('hidden');
-        const { data: rules } = await supabaseClient.from('drug_interactions').select('*');
-        drugRules = rules || [];
-      } else if (profile.role === 'pharmacist') {
-        document.getElementById('pharmacistSection').classList.remove('hidden');
-        loadPharmacyQueue();
-      } else if (profile.role === 'admin') {
-        document.getElementById('adminSection').classList.remove('hidden');
-        loadAuditLogs();
-      }
+      userProfile = profile || { full_name: user.email, role: 'patient' };
+      const roleKey = (userProfile.role || 'patient').toLowerCase();
 
-      subscribeLiveQueue();
+      document.getElementById('roleBadge').textContent = roleKey;
+      document.getElementById('userGreeting').textContent = `Welcome, ${userProfile.full_name || user.email}`;
+
+      // Build Sidebar Menu for this specific Role
+      const menuItems = ROLE_MENUS[roleKey] || ROLE_MENUS.patient;
+      const menuContainer = document.getElementById('sidebarMenu');
+      menuContainer.innerHTML = menuItems.map((item, idx) => `
+        <button onclick="showSection('${item.id}')" class="nav-btn text-left px-4 py-2.5 rounded-xl font-medium text-sm transition ${idx === 0 ? 'bg-teal-600 text-white' : 'hover:bg-slate-100 text-slate-700'}">
+          ${item.label}
+        </button>
+      `).join('');
+
+      // Load Role Data & Open First Page
+      showSection(menuItems[0].id);
+      if (roleKey === 'patient') { loadDoctors(); loadPatientHistory(); loadReports(); }
+      if (roleKey === 'doctor') { loadDoctorSchedule(); loadMedicineDropdown(); loadStockTables(); }
+      if (roleKey === 'pharmacist') { loadStockTables(); loadPharmaPrescriptions(); }
+      if (roleKey === 'admin') { loadStockTables(); loadAdminUsers(); }
     }
 
-    // 1. Live Queue Realtime Subscription
-    function subscribeLiveQueue() {
-      supabaseClient.channel('appointments-channel')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, payload => {
-          if (payload.new && payload.new.status === 'in-progress') {
-            document.getElementById('liveToken').innerText = `#${payload.new.token_number}`;
-          }
-        }).subscribe();
-    }
+    function showSection(sectionId) {
+      document.querySelectorAll('.role-section').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(sectionId);
+      if (target) target.classList.remove('hidden');
 
-    async function advanceQueue() {
-      const current = parseInt(document.getElementById('liveToken').innerText.replace('#', '')) + 1;
-      document.getElementById('liveToken').innerText = `#${current}`;
-      alert(`Token #${current} is now being called on all patient screens!`);
-    }
-
-    // 2. Built-in Video Consultation
-    function startVideoCall() {
-      const container = document.getElementById('videoContainer');
-      container.classList.remove('hidden');
-      document.getElementById('jitsiFrame').src = "https://meet.jit.si/MediCareClinicRoom2026";
-    }
-
-    // 3. Conflict-Free Time Slot Booking
-    async function checkAvailableSlots() {
-      const date = document.getElementById('appDate').value;
-      const { data: booked } = await supabaseClient.from('appointments').select('time_slot').eq('appointment_date', date);
-      const bookedSlots = (booked || []).map(b => b.time_slot);
-      const select = document.getElementById('timeSlot');
-      Array.from(select.options).forEach(opt => {
-        opt.disabled = bookedSlots.includes(opt.value);
-        opt.text = bookedSlots.includes(opt.value) ? `${opt.value} (Booked)` : opt.value;
-      });
-    }
-
-    async function bookAppointment() {
-      const doctor_name = document.getElementById('docName').value;
-      const appointment_date = document.getElementById('appDate').value;
-      const time_slot = document.getElementById('timeSlot').value;
-      if (!appointment_date) return alert("Select a date first.");
-
-      const { count } = await supabaseClient.from('appointments').select('*', { count: 'exact', head: true }).eq('appointment_date', appointment_date);
-      const token_number = (count || 0) + 1;
-
-      const { error } = await supabaseClient.from('appointments').insert([{
-        patient_id: currentUser.id, patient_name: userProfile.full_name,
-        doctor_name, specialty: 'Specialist', appointment_date, time_slot, token_number
-      }]);
-
-      if (error) return alert(error.message);
-      await logAudit(userProfile.email, `Booked appointment token #${token_number}`);
-      alert(`Appointment Confirmed! Your Queue Token is #${token_number}`);
-      checkAvailableSlots();
-    }
-
-    // 4. AI Lab Report Summarizer
-    async function summarizeLabReport() {
-      const text = document.getElementById('labText').value;
-      if (!text) return;
-      const box = document.getElementById('labSummary');
-      box.classList.remove('hidden');
-      box.innerText = "Analyzing report...";
-      const res = await fetch('/api/gemini', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: `Explain these lab values in simple bullet points for a patient, highlighting high/low values: ${text}` })
-      });
-      const data = await res.json();
-      box.innerText = data.reply;
-    }
-
-    // 5. Health Vitals Chart
-    async function addVitals() {
-      const systolic_bp = document.getElementById('bpInput').value;
-      const sugar_level = document.getElementById('sugarInput').value;
-      const weight_kg = document.getElementById('weightInput').value;
-      await supabaseClient.from('health_vitals').insert([{ patient_id: currentUser.id, systolic_bp, sugar_level, weight_kg }]);
-      loadVitalsChart();
-    }
-
-    async function loadVitalsChart() {
-      const { data } = await supabaseClient.from('health_vitals').select('*').eq('patient_id', currentUser.id).order('recorded_date', { ascending: true });
-      const rows = data || [];
-      new Chart(document.getElementById('vitalsChart'), {
-        type: 'line',
-        data: {
-          labels: rows.map(r => r.recorded_date),
-          datasets: [
-            { label: 'Systolic BP', data: rows.map(r => r.systolic_bp), borderColor: '#0d9488' },
-            { label: 'Sugar (mg/dL)', data: rows.map(r => r.sugar_level), borderColor: '#f59e0b' }
-          ]
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('onclick').includes(sectionId)) {
+          btn.className = 'nav-btn text-left px-4 py-2.5 rounded-xl font-medium text-sm transition bg-teal-600 text-white';
+        } else {
+          btn.className = 'nav-btn text-left px-4 py-2.5 rounded-xl font-medium text-sm transition hover:bg-slate-100 text-slate-700';
         }
       });
     }
 
-    // 6. Drug Interaction Checker & E-Prescription with QR
-    function checkDrugInteractions() {
-      const input = document.getElementById('rxMedicines').value.toLowerCase();
-      const warningBox = document.getElementById('drugWarning');
-      const match = drugRules.find(r => input.includes(r.drug_a.toLowerCase()) && input.includes(r.drug_b.toLowerCase()));
-      if (match) {
-        warningBox.classList.remove('hidden');
-        warningBox.innerText = match.warning_message;
-      } else {
-        warningBox.classList.add('hidden');
-      }
+    // --- PATIENT FUNCTIONS ---
+    async function loadDoctors() {
+      const filter = document.getElementById('specialtyFilter').value;
+      let query = supabaseClient.from('profiles').select('*').ilike('role', 'doctor');
+      const { data: docs } = await query;
+
+      const sampleDocs = [
+        { id: 'doc-1', full_name: 'Dr. Nimal Perera', specialty: 'Cardiologist' },
+        { id: 'doc-2', full_name: 'Dr. Kavindi Silva', specialty: 'General Physician' },
+        { id: 'doc-3', full_name: 'Dr. Ruwan Fernando', specialty: 'Dermatologist' },
+        { id: 'doc-4', full_name: 'Dr. Sachini Jayawardena', specialty: 'Pediatrician' }
+      ];
+      const allDocs = (docs && docs.length > 0) ? docs : sampleDocs;
+      const filtered = filter === 'ALL' ? allDocs : allDocs.filter(d => (d.specialty || '').toLowerCase().includes(filter.toLowerCase()));
+
+      document.getElementById('doctorsGrid').innerHTML = filtered.map(d => `
+        <div class="bg-white p-5 rounded-2xl border shadow-sm flex flex-col justify-between">
+          <div>
+            <span class="text-xs bg-teal-50 text-teal-700 font-bold px-2.5 py-1 rounded-full">${d.specialty || 'General Physician'}</span>
+            <h4 class="text-lg font-bold mt-2">${d.full_name}</h4>
+            <p class="text-xs text-slate-500 mt-1">Available Today • 09:00 AM - 04:00 PM</p>
+          </div>
+          <button onclick="bookDoctor('${d.full_name}', '${d.specialty || 'General Physician'}')" class="mt-4 w-full bg-slate-900 hover:bg-teal-600 text-white py-2 rounded-xl text-sm font-semibold transition">
+            Book Appointment
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function bookDoctor(docName, specialty) {
+      const slot = prompt(`Enter preferred time for ${docName} (e.g. 10:30 AM):`, '10:30 AM');
+      if (!slot) return;
+      const token = Math.floor(Math.random() * 20) + 1;
+
+      await supabaseClient.from('appointments').insert([{
+        patient_id: currentUser.id,
+        patient_name: userProfile.full_name,
+        doctor_name: docName,
+        specialty: specialty,
+        time_slot: slot,
+        token_number: token,
+        status: 'Confirmed'
+      }]);
+
+      alert(`Appointment booked with ${docName} at ${slot}! Your Token: #${token}`);
+      loadPatientHistory();
+    }
+
+    async function loadPatientHistory() {
+      const { data: appts } = await supabaseClient.from('appointments').select('*').eq('patient_id', currentUser.id);
+      document.getElementById('patientAppointmentsList').innerHTML = (appts && appts.length)
+        ? appts.map(a => `<div class="p-3 bg-slate-50 rounded-xl flex justify-between"><span><b>${a.doctor_name}</b> (${a.specialty}) - ${a.time_slot}</span><span class="font-bold text-teal-700">Token #${a.token_number}</span></div>`).join('')
+        : '<p class="text-slate-400">No appointments booked yet.</p>';
+
+      const { data: rxs } = await supabaseClient.from('prescriptions').select('*').ilike('patient_name', `%${userProfile.full_name}%`);
+      document.getElementById('patientPrescriptionsList').innerHTML = (rxs && rxs.length)
+        ? rxs.map(r => `<div class="p-3 border rounded-xl"><p class="font-bold">${r.medicine_name} (${r.quantity} units) — ${r.dosage}</p><p class="text-xs text-slate-500">Diagnosis: ${r.diagnosis} • Doctor: ${r.doctor_name}</p></div>`).join('')
+        : '<p class="text-slate-400 text-sm">No prescriptions recorded yet.</p>';
+    }
+
+    async function uploadReport() {
+      const title = document.getElementById('repTitle').value;
+      const type = document.getElementById('repType').value;
+      const notes = document.getElementById('repNotes').value;
+      if (!title) return alert('Enter report title');
+
+      await supabaseClient.from('medical_reports').insert([{
+        patient_id: currentUser.id,
+        report_title: title,
+        report_type: type,
+        notes: notes
+      }]);
+      document.getElementById('repTitle').value = '';
+      document.getElementById('repNotes').value = '';
+      loadReports();
+    }
+
+    async function loadReports() {
+      const { data: reps } = await supabaseClient.from('medical_reports').select('*').eq('patient_id', currentUser.id);
+      document.getElementById('reportsList').innerHTML = (reps && reps.length)
+        ? reps.map(r => `<div class="bg-white p-4 rounded-2xl border"><span class="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded">${r.report_type}</span><h4 class="font-bold mt-1">${r.report_title}</h4><p class="text-xs text-slate-500 mt-1">${r.notes || 'Uploaded'}</p></div>`).join('')
+        : '<p class="text-slate-400 text-sm">No medical reports uploaded yet.</p>';
+    }
+
+    // --- DOCTOR FUNCTIONS ---
+    async function loadDoctorSchedule() {
+      const { data: appts } = await supabaseClient.from('appointments').select('*').order('token_number', { ascending: true });
+      const list = appts || [];
+      document.getElementById('doctorPatientCount').textContent = `${list.length} Patients Today`;
+      document.getElementById('doctorAppointmentsList').innerHTML = list.length
+        ? list.map(a => `
+          <div class="bg-white p-4 rounded-2xl border flex justify-between items-center">
+            <div>
+              <span class="text-xs font-bold bg-teal-100 text-teal-800 px-2.5 py-0.5 rounded-full">Token #${a.token_number}</span>
+              <h4 class="font-bold text-lg mt-1">${a.patient_name}</h4>
+              <p class="text-xs text-slate-500">Time: ${a.time_slot} • Status: ${a.status}</p>
+            </div>
+            <button onclick="showSection('doctorPrescribe')" class="bg-slate-900 text-white px-4 py-2 rounded-xl text-sm">Prescribe</button>
+          </div>
+        `).join('')
+        : '<p class="text-slate-400">No patients in schedule yet.</p>';
+    }
+
+    async function loadMedicineDropdown() {
+      const { data: meds } = await supabaseClient.from('pharmacy_stock').select('*');
+      document.getElementById('rxMedicineSelect').innerHTML = (meds || []).map(m =>
+        `<option value="${m.medicine_name}">${m.medicine_name} (In Stock: ${m.stock_qty})</option>`
+      ).join('');
     }
 
     async function issuePrescription() {
-      const patient_name = document.getElementById('rxPatientName').value;
-      const medicines = document.getElementById('rxMedicines').value;
-      const notes = document.getElementById('rxNotes').value;
-      const qr_code_hash = "RX-" + Math.floor(100000 + Math.random() * 900000);
+      const patientName = document.getElementById('rxPatientName').value;
+      const diagnosis = document.getElementById('rxDiagnosis').value;
+      const medicine = document.getElementById('rxMedicineSelect').value;
+      const dosage = document.getElementById('rxDosage').value;
+      const qty = parseInt(document.getElementById('rxQty').value || '1', 10);
+
+      if (!patientName || !medicine) return alert('Fill patient name and medicine');
 
       await supabaseClient.from('prescriptions').insert([{
-        patient_name, doctor_name: userProfile.full_name, medicines, notes, qr_code_hash
+        patient_name: patientName,
+        doctor_name: userProfile.full_name,
+        diagnosis: diagnosis,
+        medicine_name: medicine,
+        dosage: dosage,
+        quantity: qty,
+        dispensed: false
       }]);
-      await logAudit(userProfile.email, `Issued E-Prescription ${qr_code_hash}`);
-      alert(`E-Prescription Issued! Verification Hash: ${qr_code_hash}`);
+
+      alert('E-Prescription issued and sent to Pharmacy & Patient History!');
+      document.getElementById('rxPatientName').value = '';
+      document.getElementById('rxDiagnosis').value = '';
     }
 
-    async function loadPatientPrescriptions() {
-      const { data } = await supabaseClient.from('prescriptions').select('*').eq('patient_name', userProfile.full_name);
-      const container = document.getElementById('patientPrescriptions');
-      container.innerHTML = "";
-      (data || []).forEach(rx => {
-        const div = document.createElement('div');
-        div.className = "border p-4 rounded-xl flex justify-between items-center";
-        div.innerHTML = `<div><p class="font-bold">Dr. ${rx.doctor_name}</p><p class="text-sm">${rx.medicines}</p><p class="text-xs text-teal-700 mt-1">Code: ${rx.qr_code_hash} | Bill: $${rx.pharmacy_bill}</p></div><div id="qr-${rx.id}"></div>`;
-        container.appendChild(div);
-        new QRCode(document.getElementById(`qr-${rx.id}`), { text: `${window.location.origin}/index.html?rx=${rx.qr_code_hash}`, width: 64, height: 64 });
-      });
+    // --- PHARMACY & ADMIN SHARED STOCK FUNCTIONS ---
+    async function loadStockTables() {
+      const { data: meds } = await supabaseClient.from('pharmacy_stock').select('*').order('medicine_name');
+      const list = meds || [];
+
+      let totalVal = 0;
+      list.forEach(m => totalVal += (m.stock_qty * m.unit_price));
+      if (document.getElementById('totalStoreValue')) {
+        document.getElementById('totalStoreValue').textContent = `Store Value: Rs. ${totalVal.toFixed(2)}`;
+      }
+
+      const tableHTML = `
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr><th class="p-3">Medicine</th><th class="p-3">Category</th><th class="p-3">Stock Qty</th><th class="p-3">Unit Price</th><th class="p-3">Status</th></tr>
+          </thead>
+          <tbody class="divide-y">
+            ${list.map(m => `
+              <tr>
+                <td class="p-3 font-bold">${m.medicine_name}</td>
+                <td class="p-3">${m.category || '-'}</td>
+                <td class="p-3 font-semibold">${m.stock_qty}</td>
+                <td class="p-3">Rs. ${m.unit_price}</td>
+                <td class="p-3">${m.stock_qty <= m.reorder_level
+                  ? '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Low Stock</span>'
+                  : '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">In Stock</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      if (document.getElementById('doctorStockTable')) document.getElementById('doctorStockTable').innerHTML = tableHTML;
+      if (document.getElementById('pharmaStockTable')) document.getElementById('pharmaStockTable').innerHTML = tableHTML;
+      if (document.getElementById('adminStockSnapshot')) document.getElementById('adminStockSnapshot').innerHTML = tableHTML;
+
+      // Low stock cards
+      const lowItems = list.filter(m => m.stock_qty <= m.reorder_level);
+      if (document.getElementById('lowStockGrid')) {
+        document.getElementById('lowStockGrid').innerHTML = lowItems.length
+          ? lowItems.map(m => `<div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl"><h4 class="font-bold text-rose-800">${m.medicine_name}</h4><p class="text-sm text-rose-600 mt-1">Only <b>${m.stock_qty}</b> left (Min: ${m.reorder_level})</p></div>`).join('')
+          : '<p class="text-emerald-600 font-semibold">All medicines are well stocked!</p>';
+      }
+
+      if (document.getElementById('adminPharmaStats')) {
+        document.getElementById('adminPharmaStats').innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 font-bold">TOTAL MEDICINES</p><h4 class="text-2xl font-bold mt-1">${list.length} Items</h4></div>
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 font-bold">LOW STOCK ALERTS</p><h4 class="text-2xl font-bold text-rose-600 mt-1">${lowItems.length} Alerts</h4></div>
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 font-bold">TOTAL STORE VALUE</p><h4 class="text-2xl font-bold text-emerald-600 mt-1">Rs. ${totalVal.toFixed(2)}</h4></div>
+        `;
+      }
     }
 
-    // 7. Pharmacy Billing & Admin Logs
-    async function loadPharmacyQueue() {
-      const { data } = await supabaseClient.from('prescriptions').select('*').order('created_at', { ascending: false });
-      document.getElementById('pharmacyList').innerHTML = (data || []).map(rx => `
-        <div class="border p-4 rounded-xl flex justify-between items-center">
-          <div><strong>${rx.patient_name}</strong> (${rx.qr_code_hash}) - <span class="text-sm">${rx.medicines}</span></div>
-          <button onclick="billPrescription(${rx.id})" class="bg-teal-600 text-white px-3 py-1.5 rounded-lg text-xs">Set Bill ($25) & Dispense</button>
-        </div>`).join('');
+    async function addOrRestockMedicine() {
+      const name = document.getElementById('medName').value.trim();
+      const cat = document.getElementById('medCat').value.trim();
+      const qty = parseInt(document.getElementById('medQty').value || '0', 10);
+      const price = parseFloat(document.getElementById('medPrice').value || '0');
+      if (!name || qty <= 0) return alert('Enter medicine name and valid quantity');
+
+      const { data: existing } = await supabaseClient.from('pharmacy_stock').select('*').ilike('medicine_name', name).single();
+      if (existing) {
+        await supabaseClient.from('pharmacy_stock').update({ stock_qty: existing.stock_qty + qty, unit_price: price || existing.unit_price }).eq('id', existing.id);
+      } else {
+        await supabaseClient.from('pharmacy_stock').insert([{ medicine_name: name, category: cat || 'General', stock_qty: qty, unit_price: price }]);
+      }
+      alert('Store inventory updated & balanced!');
+      loadStockTables();
     }
 
-    async function billPrescription(id) {
-      await supabaseClient.from('prescriptions').update({ pharmacy_bill: 25.00, pharmacy_status: 'dispensed' }).eq('id', id);
-      loadPharmacyQueue();
+    async function loadPharmaPrescriptions() {
+      const { data: rxs } = await supabaseClient.from('prescriptions').select('*').eq('dispensed', false);
+      document.getElementById('pharmaRxList').innerHTML = (rxs && rxs.length)
+        ? rxs.map(r => `
+          <div class="bg-white p-4 rounded-2xl border flex justify-between items-center">
+            <div>
+              <h4 class="font-bold">${r.patient_name} — ${r.medicine_name} (Qty: ${r.quantity})</h4>
+              <p class="text-xs text-slate-500">Prescribed by ${r.doctor_name} • ${r.dosage}</p>
+            </div>
+            <button onclick="dispenseRx('${r.id}', '${r.medicine_name}', ${r.quantity})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+              Dispense & Deduct Stock
+            </button>
+          </div>
+        `).join('')
+        : '<p class="text-slate-400">No pending prescriptions to dispense.</p>';
     }
 
-    async function loadAuditLogs() {
-      const { data } = await supabaseClient.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(20);
-      document.getElementById('auditList').innerHTML = (data || []).map(l => `<div class="p-2 bg-slate-100 rounded"><strong>${l.user_email}</strong>: ${l.action} <span class="text-slate-400">(${new Date(l.created_at).toLocaleString()})</span></div>`).join('');
+    async function dispenseRx(rxId, medName, qty) {
+      const { data: med } = await supabaseClient.from('pharmacy_stock').select('*').ilike('medicine_name', medName).single();
+      if (med) {
+        const newQty = Math.max(0, med.stock_qty - qty);
+        await supabaseClient.from('pharmacy_stock').update({ stock_qty: newQty }).eq('id', med.id);
+      }
+      await supabaseClient.from('prescriptions').update({ dispensed: true }).eq('id', rxId);
+      alert('Medicine dispensed and store stock automatically balanced!');
+      loadStockTables();
+      loadPharmaPrescriptions();
+    }
+
+    // --- ADMIN FUNCTIONS ---
+    async function loadAdminUsers() {
+      const { data: profiles } = await supabaseClient.from('profiles').select('*');
+      const all = profiles || [];
+      const docs = all.filter(p => (p.role || '').toLowerCase() === 'doctor');
+      const pats = all.filter(p => (p.role || '').toLowerCase() === 'patient');
+
+      document.getElementById('adminDoctorsList').innerHTML = docs.length
+        ? docs.map(d => `<div class="p-2.5 bg-slate-50 rounded-xl flex justify-between"><b>${d.full_name}</b><span class="text-teal-700">${d.specialty || 'General'}</span></div>`).join('')
+        : '<p class="text-slate-400">No doctors registered yet.</p>';
+
+      document.getElementById('adminPatientsList').innerHTML = pats.length
+        ? pats.map(p => `<div class="p-2.5 bg-slate-50 rounded-xl"><b>${p.full_name}</b> <span class="text-xs text-slate-400">(${p.email || ''})</span></div>`).join('')
+        : '<p class="text-slate-400">No patients registered yet.</p>';
+    }
+
+    function advanceQueue() {
+      tokenCount++;
+      document.getElementById('currentToken').textContent = `#${tokenCount}`;
     }
 
     async function logout() {
       await supabaseClient.auth.signOut();
-      window.location.href = "login.html";
+      window.location.href = 'login.html';
     }
 
     initDashboard();
   </script>
 </body>
 </html>
+
+   
+        
+ 
+    
+      
+    
+      
