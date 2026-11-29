@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare+ | Admin Control Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Top Navbar -->
+  <nav class="bg-slate-950 text-white px-6 py-4 flex justify-between items-center shadow">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl font-bold text-amber-400">MediCare+</span>
+      <span class="bg-amber-600 text-xs px-3 py-1 rounded-full font-bold uppercase">Admin Control Center</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="adminName" class="text-sm text-slate-300">Administrator</span>
+      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-semibold transition">Logout</button>
+    </div>
+  </nav>
+
+  <div class="flex min-h-[calc(100vh-68px)]">
+    <!-- 4 Separate Pages Sidebar -->
+    <aside class="w-64 bg-white border-r p-4 flex flex-col gap-2">
+      <p class="text-xs font-bold text-slate-400 uppercase px-3 mb-1">Admin Pages</p>
+      <button onclick="openPage('aPharma', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-slate-900 text-white">1. Full Pharmacy Report</button>
+      <button onclick="openPage('aDoctors', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">2. Doctors Updates</button>
+      <button onclick="openPage('aPatients', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">3. Patients Updates</button>
+      <button onclick="openPage('aAppts', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">4. All Clinic Appointments</button>
+    </aside>
+
+    <main class="flex-1 p-6 max-w-6xl mx-auto">
+      <!-- PAGE 1: COMPLETE PHARMACY & STORE OVERVIEW -->
+      <div id="aPharma" class="page-view">
+        <h2 class="text-2xl font-bold mb-4">Complete Pharmacy & Store Summary</h2>
+        <div id="adminStats" class="grid md:grid-cols-3 gap-4 mb-6"></div>
+        <div id="adminStockList" class="bg-white rounded-2xl border overflow-hidden shadow-sm"></div>
+      </div>
+
+      <!-- PAGE 2: DOCTORS LIVE UPDATES -->
+      <div id="aDoctors" class="page-view hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-2xl font-bold">Registered Doctors Directory</h2>
+          <span id="docTotalBadge" class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full">0 Doctors</span>
+        </div>
+        <div id="adminDocsGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- PAGE 3: PATIENTS LIVE UPDATES -->
+      <div id="aPatients" class="page-view hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-2xl font-bold">Registered Patients Directory</h2>
+          <span id="ptTotalBadge" class="bg-teal-100 text-teal-800 text-xs font-bold px-3 py-1 rounded-full">0 Patients</span>
+        </div>
+        <div id="adminPtsGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- PAGE 4: ALL CLINIC APPOINTMENTS -->
+      <div id="aAppts" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Live Clinic Appointments & Queue</h2>
+        <div id="adminApptsList" class="space-y-3"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function openPage(id, btn) {
+      document.querySelectorAll('.page-view').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100';
+      });
+      if (btn) {
+        btn.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-slate-900 text-white';
+      }
+    }
+
+    async function loadAdmin() {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const { data: prof } = await sb.from('profiles').select('full_name').eq('id', user.id).single();
+      document.getElementById('adminName').textContent = (prof && prof.full_name) || user.email;
+
+      const { data: meds } = await sb.from('pharmacy_stock').select('*').order('medicine_name');
+      const { data: profiles } = await sb.from('profiles').select('*');
+      const { data: appts } = await sb.from('appointments').select('*').order('token_number', { ascending: true });
+
+      const stock = meds || [];
+      let totalVal = 0;
+      stock.forEach(m => totalVal += (Number(m.stock_qty) * Number(m.unit_price)));
+      const lowCount = stock.filter(m => Number(m.stock_qty) <= Number(m.reorder_level)).length;
+
+      document.getElementById('adminStats').innerHTML = `
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Total Medicine Types</p>
+          <h3 class="text-3xl font-extrabold text-slate-800 mt-1">${stock.length} Types</h3>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Low Stock Alerts</p>
+          <h3 class="text-3xl font-extrabold text-rose-600 mt-1">${lowCount} Items</h3>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Pharmacy Store Valuation</p>
+          <h3 class="text-3xl font-extrabold text-emerald-600 mt-1">Rs. ${totalVal.toFixed(2)}</h3>
+        </div>
+      `;
+
+      document.getElementById('adminStockList').innerHTML = `
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="p-3">Medicine</th>
+              <th class="p-3">Category</th>
+              <th class="p-3">Stock Qty</th>
+              <th class="p-3">Unit Price</th>
+              <th class="p-3">Stock Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            ${stock.map(m => `
+              <tr>
+                <td class="p-3 font-bold">${m.medicine_name}</td>
+                <td class="p-3">${m.category || '-'}</td>
+                <td class="p-3 font-bold">${m.stock_qty}</td>
+                <td class="p-3">Rs. ${Number(m.unit_price).toFixed(2)}</td>
+                <td class="p-3">${Number(m.stock_qty) <= Number(m.reorder_level)
+                  ? '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Low Stock</span>'
+                  : '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">Healthy</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      const allUsers = profiles || [];
+      const docs = allUsers.filter(u => (u.role || '').toLowerCase() === 'doctor');
+      const pts = allUsers.filter(u => (u.role || '').toLowerCase() === 'patient');
+
+      document.getElementById('docTotalBadge').textContent = `${docs.length} Doctors`;
+      document.getElementById('ptTotalBadge').textContent = `${pts.length} Patients`;
+
+      document.getElementById('adminDocsGrid').innerHTML = docs.length
+        ? docs.map(d => `
+            <div class="bg-white p-5 rounded-2xl border shadow-sm">
+              <span class="text-xs bg-indigo-100 text-indigo-800 font-bold px-2.5 py-0.5 rounded-full">${d.specialty || 'General Physician'}</span>
+              <h4 class="font-bold text-lg mt-2">${d.full_name}</h4>
+              <p class="text-xs text-slate-500 mt-1">${d.email || 'Registered Doctor'}</p>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">No doctors registered yet.</p>';
+
+      document.getElementById('adminPtsGrid').innerHTML = pts.length
+        ? pts.map(p => `
+            <div class="bg-white p-5 rounded-2xl border shadow-sm">
+              <span class="text-xs bg-teal-100 text-teal-800 font-bold px-2.5 py-0.5 rounded-full">Patient</span>
+              <h4 class="font-bold text-lg mt-2">${p.full_name}</h4>
+              <p class="text-xs text-slate-500 mt-1">${p.email || 'Registered Patient'}</p>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">No patients registered yet.</p>';
+
+      document.getElementById('adminApptsList').innerHTML = (appts && appts.length)
+        ? appts.map(a => `
+            <div class="bg-white p-4 rounded-2xl border flex justify-between items-center shadow-sm">
+              <div>
+                <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Token #${a.token_number}</span>
+                <h4 class="font-bold mt-1">${a.patient_name} → ${a.doctor_name} (${a.specialty || 'Clinic'})</h4>
+              </div>
+              <span class="text-sm font-bold text-teal-700">${a.time_slot} • ${a.status}</span>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">No clinic appointments booked yet.</p>';
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      window.location.href = 'login.html';
+    }
+
+    loadAdmin();
+  </script>
+</body>
+</html>
