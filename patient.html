@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare+ | Patient Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <nav class="bg-teal-900 text-white px-6 py-4 flex justify-between items-center shadow">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl font-bold text-teal-300">MediCare+</span>
+      <span class="bg-teal-700 text-xs px-3 py-1 rounded-full font-bold uppercase">Patient Portal</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="patientName" class="text-sm text-teal-100">Patient</span>
+      <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 px-4 py-1.5 rounded-lg text-sm font-semibold">Logout</button>
+    </div>
+  </nav>
+
+  <div class="flex min-h-[calc(100vh-68px)]">
+    <!-- 5 Separate Pages Sidebar -->
+    <aside class="w-64 bg-white border-r p-4 flex flex-col gap-2">
+      <p class="text-xs font-bold text-slate-400 uppercase px-3 mb-1">Patient Pages</p>
+      <button onclick="openPage('pHome', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-teal-600 text-white">1. Home Overview</button>
+      <button onclick="openPage('pDoctors', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">2. Channel Doctors</button>
+      <button onclick="openPage('pHistory', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">3. Health & Medicines</button>
+      <button onclick="openPage('pReports', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">4. Medical Reports</button>
+      <button onclick="openPage('pVideo', this)" class="tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100">5. Video Consultation</button>
+    </aside>
+
+    <main class="flex-1 p-6 max-w-6xl mx-auto">
+      <!-- PAGE 1: HOME OVERVIEW -->
+      <div id="pHome" class="page-view">
+        <h2 class="text-2xl font-bold mb-4">Patient Health Dashboard</h2>
+        <div class="grid md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Booked Appointments</p>
+            <h3 id="statAppts" class="text-3xl font-extrabold text-teal-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Prescribed Medicines</p>
+            <h3 id="statMeds" class="text-3xl font-extrabold text-indigo-600 mt-1">0</h3>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border shadow-sm">
+            <p class="text-xs font-bold text-slate-400 uppercase">Uploaded Lab Reports</p>
+            <h3 id="statReps" class="text-3xl font-extrabold text-emerald-600 mt-1">0</h3>
+          </div>
+        </div>
+        <div class="bg-slate-900 text-white p-6 rounded-2xl flex justify-between items-center">
+          <div>
+            <p class="text-xs text-teal-400 font-bold uppercase">Live Clinic Queue</p>
+            <h3 class="text-2xl font-bold mt-1">Now Serving Token: #1</h3>
+          </div>
+          <button onclick="openPage('pDoctors', document.querySelectorAll('.tab-btn')[1])" class="bg-teal-500 text-slate-950 font-bold px-5 py-2.5 rounded-xl">Book New Doctor</button>
+        </div>
+      </div>
+
+      <!-- PAGE 2: FIND DOCTORS BY CATEGORY -->
+      <div id="pDoctors" class="page-view hidden">
+        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+          <h2 class="text-2xl font-bold">Select Specialist Category & Book</h2>
+          <select id="catFilter" onchange="renderDoctors()" class="border border-slate-300 rounded-xl px-4 py-2 bg-white font-medium">
+            <option value="ALL">All Categories</option>
+            <option value="Cardiologist">Cardiologist</option>
+            <option value="General Physician">General Physician</option>
+            <option value="Dermatologist">Dermatologist</option>
+            <option value="Pediatrician">Pediatrician</option>
+            <option value="Neurologist">Neurologist</option>
+          </select>
+        </div>
+        <div id="doctorsGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- PAGE 3: HEALTH HISTORY & MEDICINES -->
+      <div id="pHistory" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">My Health History & Received Medicines</h2>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border">
+            <h3 class="font-bold text-teal-700 mb-3">Appointment Schedule & Tokens</h3>
+            <div id="myApptsList" class="space-y-2 text-sm"></div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border">
+            <h3 class="font-bold text-indigo-700 mb-3">Prescribed Medicines & Diagnosis</h3>
+            <div id="myMedsList" class="space-y-2 text-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 4: MEDICAL REPORTS UPLOAD -->
+      <div id="pReports" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-4">Upload & Manage Medical Reports</h2>
+        <div class="bg-white p-5 rounded-2xl border mb-6 grid md:grid-cols-4 gap-3">
+          <input id="rTitle" type="text" placeholder="Report Name (e.g. Blood Sugar)" class="border p-2.5 rounded-xl" />
+          <select id="rType" class="border p-2.5 rounded-xl">
+            <option value="Lab Report">Lab Report</option>
+            <option value="Scan / X-Ray">Scan / X-Ray</option>
+            <option value="ECG">ECG</option>
+          </select>
+          <input id="rNote" type="text" placeholder="Result Summary or Drive Link" class="border p-2.5 rounded-xl" />
+          <button onclick="saveReport()" class="bg-teal-600 text-white font-bold rounded-xl px-4 py-2.5">Upload Report</button>
+        </div>
+        <div id="myReportsGrid" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- PAGE 5: VIDEO ROOM -->
+      <div id="pVideo" class="page-view hidden">
+        <h2 class="text-2xl font-bold mb-3">Live Telemedicine Video Room</h2>
+        <iframe src="https://meet.jit.si/MediCareClinicRoom2026" allow="camera; microphone; fullscreen" class="w-full h-[520px] rounded-2xl border"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let userObj = null, profileObj = null;
+
+    function openPage(id, btn) {
+      document.querySelectorAll('.page-view').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-100');
+      if (btn) btn.className = 'tab-btn text-left px-4 py-3 rounded-xl font-semibold text-sm bg-teal-600 text-white';
+    }
+
+    async function init() {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) { window.location.href = 'login.html'; return; }
+      userObj = user;
+      const { data: prof } = await sb.from('profiles').select('*').eq('id', user.id).single();
+      profileObj = prof || { full_name: user.email };
+      document.getElementById('patientName').textContent = profileObj.full_name;
+      renderDoctors();
+      loadAllPatientData();
+    }
+
+    async function renderDoctors() {
+      const cat = document.getElementById('catFilter').value;
+      const { data: dbDocs } = await sb.from('profiles').select('*').ilike('role', 'doctor');
+      const defaults = [
+        { full_name: 'Dr. Nimal Perera', specialty: 'Cardiologist' },
+        { full_name: 'Dr. Kavindi Silva', specialty: 'General Physician' },
+        { full_name: 'Dr. Ruwan Fernando', specialty: 'Dermatologist' },
+        { full_name: 'Dr. Sachini Jayawardena', specialty: 'Pediatrician' },
+        { full_name: 'Dr. Kasun Bandara', specialty: 'Neurologist' }
+      ];
+      const list = (dbDocs && dbDocs.length) ? dbDocs : defaults;
+      const filtered = cat === 'ALL' ? list : list.filter(d => (d.specialty || '').toLowerCase().includes(cat.toLowerCase()));
+
+      document.getElementById('doctorsGrid').innerHTML = filtered.map(d => `
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <span class="text-xs bg-teal-100 text-teal-800 font-bold px-2.5 py-1 rounded-full">${d.specialty || 'General Physician'}</span>
+          <h3 class="text-lg font-bold mt-2">${d.full_name}</h3>
+          <p class="text-xs text-slate-500 mt-1">Available Today • 09:00 AM - 04:00 PM</p>
+          <button onclick="bookAppt('${d.full_name}', '${d.specialty || 'General Physician'}')" class="mt-4 w-full bg-slate-900 hover:bg-teal-600 text-white py-2 rounded-xl text-sm font-bold">Book Appointment</button>
+        </div>
+      `).join('');
+    }
+
+    async function bookAppt(docName, spec) {
+      const time = prompt(`Preferred time for ${docName}:`, '10:30 AM');
+      if (!time) return;
+      const token = Math.floor(Math.random() * 25) + 1;
+      await sb.from('appointments').insert([{
+        patient_id: userObj.id, patient_name: profileObj.full_name,
+        doctor_name: docName, specialty: spec, time_slot: time, token_number: token, status: 'Confirmed'
+      }]);
+      alert(`Booked with ${docName} at ${time}! Token #${token}`);
+      loadAllPatientData();
+    }
+
+    async function loadAllPatientData() {
+      const { data: appts } = await sb.from('appointments').select('*').eq('patient_id', userObj.id);
+      const { data: meds } = await sb.from('prescriptions').select('*').ilike('patient_name', `%${profileObj.full_name}%`);
+      const { data: reps } = await sb.from('medical_reports').select('*').eq('patient_id', userObj.id);
+
+      document.getElementById('statAppts').textContent = (appts || []).length;
+      document.getElementById('statMeds').textContent = (meds || []).length;
+      document.getElementById('statReps').textContent = (reps || []).length;
+
+      document.getElementById('myApptsList').innerHTML = (appts && appts.length)
+        ? appts.map(a => `<div class="p-3 bg-slate-50 rounded-xl flex justify-between"><span><b>${a.doctor_name}</b> (${a.time_slot})</span><b class="text-teal-700">Token #${a.token_number}</b></div>`).join('')
+        : '<p class="text-slate-400">No appointments yet.</p>';
+
+      document.getElementById('myMedsList').innerHTML = (meds && meds.length)
+        ? meds.map(m => `<div class="p-3 bg-slate-50 rounded-xl"><b>${m.medicine_name}</b> (${m.dosage})<br><span class="text-xs text-slate-500">Diagnosis: ${m.diagnosis} • By ${m.doctor_name}</span></div>`).join('')
+        : '<p class="text-slate-400">No medicines prescribed yet.</p>';
+
+      document.getElementById('myReportsGrid').innerHTML = (reps && reps.length)
+        ? reps.map(r => `<div class="bg-white p-4 rounded-2xl border"><span class="text-xs bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded">${r.report_type}</span><h4 class="font-bold mt-1">${r.report_title}</h4><p class="text-xs text-slate-500 mt-1">${r.notes || ''}</p></div>`).join('')
+        : '<p class="text-slate-400 text-sm">No reports uploaded yet.</p>';
+    }
+
+    async function saveReport() {
+      const title = document.getElementById('rTitle').value;
+      if (!title) return alert('Enter report title');
+      await sb.from('medical_reports').insert([{
+        patient_id: userObj.id, report_title: title,
+        report_type: document.getElementById('rType').value,
+        notes: document.getElementById('rNote').value
+      }]);
+      document.getElementById('rTitle').value = '';
+      document.getElementById('rNote').value = '';
+      loadAllPatientData();
+    }
+
+    async function logout() { await sb.auth.signOut(); window.location.href = 'login.html'; }
+    init();
+  </script>
+</body>
+</html>
