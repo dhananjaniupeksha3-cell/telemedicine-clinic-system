@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare+ | Smart Telemedicine & Clinic System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+  <!-- Navbar -->
+  <nav class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+    <h1 class="text-2xl font-bold text-teal-600">MediCare<span class="text-slate-800">+</span></h1>
+    <div class="space-x-4">
+      <a href="#ai-checker" class="text-slate-600 hover:text-teal-600 font-medium">AI Symptom Checker</a>
+      <a href="#verify-qr" class="text-slate-600 hover:text-teal-600 font-medium">Verify Prescription</a>
+      <a href="login.html" class="bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-700 font-medium">Login / Portal</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="max-w-5xl mx-auto text-center py-16 px-4">
+    <span class="bg-teal-100 text-teal-800 text-xs font-semibold px-3 py-1 rounded-full">AI-Powered Healthcare Platform</span>
+    <h2 class="text-4xl md:text-5xl font-extrabold mt-4 text-slate-900">Smart Clinic Management & Online Channeling</h2>
+    <p class="text-slate-600 mt-4 max-w-2xl mx-auto">Book doctors without time conflicts, track live clinic queues, consult via built-in video calls, and verify digital QR prescriptions.</p>
+    <div class="mt-8">
+      <a href="login.html" class="bg-teal-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:bg-teal-700">Book an Appointment Now</a>
+    </div>
+  </header>
+
+  <!-- AI Symptom Checker -->
+  <section id="ai-checker" class="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-md mb-12">
+    <h3 class="text-2xl font-bold text-slate-800 mb-2">AI Symptom Checker & Doctor Recommender</h3>
+    <p class="text-sm text-slate-500 mb-4">Describe your symptoms below. Our AI will suggest the right specialist and preliminary advice.</p>
+    <textarea id="symptomInput" rows="3" class="w-full border border-slate-300 rounded-xl p-3 focus:outline-teal-500" placeholder="e.g., Persistent chest tightness, mild dizziness when climbing stairs..."></textarea>
+    <button onclick="checkSymptoms()" class="mt-3 bg-slate-900 text-white px-5 py-2.5 rounded-xl hover:bg-slate-800 font-medium">Analyze Symptoms</button>
+    <div id="aiResult" class="mt-4 p-4 bg-teal-50 border border-teal-200 rounded-xl text-sm text-slate-700 hidden whitespace-pre-line"></div>
+  </section>
+
+  <!-- Public QR Prescription Verification -->
+  <section id="verify-qr" class="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-md mb-16">
+    <h3 class="text-2xl font-bold text-slate-800 mb-2">Verify E-Prescription Authenticity</h3>
+    <p class="text-sm text-slate-500 mb-4">Enter the Prescription Verification Hash from the patient's QR code to confirm it is genuine.</p>
+    <div class="flex gap-3">
+      <input id="qrHashInput" type="text" class="flex-1 border border-slate-300 rounded-xl p-3" placeholder="e.g., RX-894321" />
+      <button onclick="verifyPrescription()" class="bg-teal-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-teal-700">Verify</button>
+    </div>
+    <div id="verifyResult" class="mt-4 hidden p-4 rounded-xl text-sm"></div>
+  </section>
+
+  <script src="js/config.js"></script>
+  <script>
+    async function checkSymptoms() {
+      const symptoms = document.getElementById('symptomInput').value.trim();
+      if (!symptoms) return alert("Please enter your symptoms.");
+      const box = document.getElementById('aiResult');
+      box.classList.remove('hidden');
+      box.innerText = "Analyzing symptoms with Gemini AI...";
+
+      const prompt = `You are a medical triage assistant. A patient reports: "${symptoms}". 
+      1) Recommend which medical specialist they should consult (e.g., Cardiologist, Dermatologist, General Physician).
+      2) Give 2 brief safe precautions. Keep it concise under 80 words and include a short medical disclaimer.`;
+
+      const res = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      box.innerText = data.reply;
+    }
+
+    async function verifyPrescription() {
+      const hash = document.getElementById('qrHashInput').value.trim();
+      const box = document.getElementById('verifyResult');
+      box.classList.remove('hidden');
+
+      const { data, error } = await supabaseClient
+        .from('prescriptions')
+        .select('*')
+        .eq('qr_code_hash', hash)
+        .single();
+
+      if (error || !data) {
+        box.className = "mt-4 p-4 rounded-xl text-sm bg-red-50 text-red-700 border border-red-200";
+        box.innerText = "INVALID PRESCRIPTION: No matching record found in clinic database.";
+      } else {
+        box.className = "mt-4 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
+        box.innerHTML = `<strong>VERIFIED GENUINE PRESCRIPTION</strong><br>Patient: ${data.patient_name} | Doctor: Dr. ${data.doctor_name}<br>Medicines: ${data.medicines}`;
+      }
+    }
+
+    // Auto-check if URL has ?rx=HASH from QR scan
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('rx')) {
+      document.getElementById('qrHashInput').value = urlParams.get('rx');
+      verifyPrescription();
+    }
+  </script>
+</body>
+</html>
